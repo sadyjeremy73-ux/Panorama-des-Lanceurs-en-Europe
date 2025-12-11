@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panorama des Lanceurs en Europe</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- PALETTE GLOBALE ET TYPOGRAPHIE --- */
+        :root {
+            --color-primary: #1976D2; /* Bleu ESA */
+            --color-accent: #FF5722; /* Orange pour les mises en avant */
+            --color-text-dark: #333;
+            --color-text-light: #F4F4F4;
+            --color-background-modal: #FFFFFF;
+            --color-filter-panel: rgba(20, 20, 30, 0.95);
+            --color-elc-challenger: #4CAF50;
+            --color-frame-glow: rgba(25, 118, 210, 0.4);
+        }
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            color: var(--color-text-dark);
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            width: 100vw;
+            overflow-x: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            
+            /* FOND ÉTOILÉ STYLISÉ */
+            background-image: url('fond_etoiles_stylisees.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
+        /* --- CONTENEUR PRINCIPAL ÉLÉGANT --- */
+        #main-content {
+            width: 90%;
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 30px;
+            box-sizing: border-box;
+            
+            /* Look moderne semi-transparent */
+            background-color: rgba(10, 10, 20, 0.95);
+            color: var(--color-text-light);
+            border-radius: 15px;
+            box-shadow: 0 10px 50px var(--color-frame-glow), inset 0 0 10px rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(25, 118, 210, 0.2);
+        }
+
+        /* --- EN-TÊTE --- */
+        #header {
+            color: var(--color-text-light);
+            text-align: center;
+            padding: 10px 0 30px 0;
+            border-bottom: 2px solid rgba(25, 118, 210, 0.5);
+            margin-bottom: 30px;
+        }
+        
+        #header h2 { font-size: 2.5em; margin: 0 0 5px 0; font-weight: 700; }
+        #header p { font-size: 1.1em; font-weight: 300; }
+
+        /* --- CONTENEUR DE LA CARTE --- */
+        #map-container {
+            position: relative;
+            width: 100%;
+            padding-bottom: 70%;
+            height: 0;
+            overflow: hidden;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+        }
+
+        #europe-map-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            background-color: #000;
+            filter: brightness(0.95);
+        }
+
+        /* --- STYLE DES MARQUEURS --- */
+        .map-marker {
+            position: absolute;
+            cursor: pointer;
+            transform: translate(-50%, -50%);
+            transition: transform 0.3s ease, filter 0.3s, box-shadow 0.3s, opacity 0.4s ease, scale 0.4s ease;
+            height: auto;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.6));
+            z-index: 5;
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .map-marker.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(0.5); }
+        .map-marker:hover { transform: translate(-50%, -50%) scale(1.4); filter: drop-shadow(0 6px 10px var(--color-primary)); z-index: 10; }
+
+        /* Tooltip au survol */
+        .map-marker:hover::after {
+            content: attr(data-title); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+            background: var(--color-primary); color: white; padding: 5px 10px; border-radius: 4px;
+            white-space: nowrap; font-size: 12px; pointer-events: none; margin-bottom: 10px;
+            font-weight: 600; font-family: 'Open Sans', sans-serif;
+        }
+
+        /* --- STYLE DU MODAL --- */
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.8); }
+        .modal-content {
+            background-color: var(--color-background-modal); color: var(--color-text-dark);
+            margin: 5vh auto; padding: 25px; border: 1px solid rgba(0,0,0,0.1);
+            width: 90%; max-width: 600px; border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); position: relative;
+            animation: slideIn 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(-50px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        
+        .launcher-header { display: flex; align-items: center; gap: 20px; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 15px;}
+        .launcher-title-group { flex-grow: 1; }
+        .launcher-title-group h3 { margin: 0; font-size: 1.8em; color: var(--color-primary); }
+        .launcher-pic-static { width: 50px; height: auto; border-radius: 4px; }
+        .close-button {
+            position: absolute; top: 10px; right: 20px; font-size: 28px; font-weight: bold;
+            color: var(--color-text-dark); cursor: pointer; transition: color 0.2s;
+        }
+        .close-button:hover { color: var(--color-accent); }
+        .esa-badge { background-color: var(--color-elc-challenger); color: white; padding: 3px 8px; border-radius: 4px; font-size: 0.8em; font-weight: 600; white-space: nowrap; }
+        .specs-grid, .propulsion-list { list-style: none; padding: 0; margin-bottom: 15px; }
+        .specs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+        .specs-grid li { background-color: #f8f8f8; padding: 8px; border-radius: 4px; font-size: 0.9em; }
+        .info-link {
+            display: inline-block; background-color: var(--color-primary); color: white;
+            padding: 10px 15px; text-decoration: none; border-radius: 6px;
+            transition: background-color 0.3s; margin-top: 15px;
+        }
+        .info-link:hover { background-color: var(--color-accent); }
+        
+        /* --- MOTEUR DE RECHERCHE/FILTRE & AUDIO --- */
+        #audio-toggle {
+             position: fixed; 
+             top: 20px;       
+             left: 20px;      /* HAUT GAUCHE */
+             right: auto;     
+             z-index: 110; 
+             /* COULEUR HARMONISÉE */
+             background-color: var(--color-primary); 
+             color: white; 
+             width: 45px; 
+             height: 45px; 
+             border-radius: 50%; 
+             display: flex;
+             justify-content: center; 
+             align-items: center; 
+             font-size: 24px; 
+             cursor: pointer;
+             box-shadow: 0 4px 10px rgba(0,0,0,0.4); 
+             transition: transform 0.3s ease, background-color 0.3s ease;
+        }
+        /* COULEUR ACTIVE */
+        #audio-toggle.on { background-color: var(--color-accent); }
+
+        #filter-toggle {
+            position: fixed; top: 20px; right: 20px; z-index: 110; background-color: var(--color-primary);
+            color: white; width: 45px; height: 45px; border-radius: 50%; display: flex;
+            justify-content: center; align-items: center; font-size: 24px; cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4); transition: transform 0.3s ease, background-color 0.3s ease;
+        }
+        #filter-panel {
+            position: fixed; top: 0; right: 0;
+            height: 100vh;
+            width: 300px;
+            background-color: var(--color-filter-panel); color: var(--color-text-light);
+            z-index: 105; box-shadow: -5px 0 15px rgba(0,0,0,0.5); padding: 20px;
+            transform: translateX(100%); transition: transform 0.4s ease-in-out;
+            overflow-y: auto; font-family: 'Open Sans', sans-serif;
+            box-sizing: border-box;
+        }
+        #filter-panel.open { transform: translateX(0); }
+        
+        .filter-options label {
+            display: block;
+            margin-bottom: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            padding: 3px 0;
+        }
+
+        /* --- MEDIA QUERIES pour le Responsive Design --- */
+        @media (max-width: 768px) {
+            #main-content { margin: 20px auto; padding: 15px; }
+            #header h2 { font-size: 1.8em; }
+            #header p { font-size: 0.9em; }
+            #audio-toggle, #filter-toggle { width: 40px; height: 40px; font-size: 20px; }
+            #filter-panel { width: 250px; }
+            .modal-content { margin: 2vh auto; padding: 15px; }
+            .launcher-title-group h3 { font-size: 1.4em; }
+        }
+    </style>
+</head>
+<body>
+    <audio id="backgroundAmbianceMusic" loop preload="auto">
+        <source src="ambiance_space.mp3" type="audio/mpeg">
+        Votre navigateur ne supporte pas l'élément audio.
+    </audio>
+    
+    <audio id="rocketHoverSound" preload="auto" loop>
+        <source src="rocket_hover_sound.mp3" type="audio/mpeg">
+        Votre navigateur ne supporte pas l'élément audio.
+    </audio>
+
+    <div id="audio-toggle" title="Activer/Désactiver la musique d'ambiance">🎵</div>
+    
+    <div id="filter-toggle">&#9776;</div>
+
+    <div id="filter-panel">
+        <h3>🚀 Filtres de Lanceurs</h3>
+        
+        <div class="filter-group">
+            <h4>Statut du Programme</h4>
+            <div class="filter-options" id="filter-status">
+                <label><input type="checkbox" value="en_service" checked> En service </label>
+                <label><input type="checkbox" value="en_dev" checked> En développement </label>
+            </div>
+        </div>
+
+        <div class="filter-group">
+            <h4>Type de Lanceur</h4>
+            <div class="filter-options" id="filter-type">
+                <label><input type="checkbox" value="heavy" checked> Lourd </label>
+                <label><input type="checkbox" value="medium" checked> Moyen </label>
+                <label><input type="checkbox" value="light" checked> Léger / Micro-lanceur </label>
+            </div>
+        </div>
+
+        <div class="filter-group">
+            <h4>Programme</h4>
+            <div class="filter-options" id="filter-program">
+                <label><input type="checkbox" value="esa" checked> ESA/Institutionnel</label>
+                <label><input type="checkbox" value="new_space" checked> New Space </label>
+                <label><input type="checkbox" value="elc_challenger" checked> ELC Challenger (Compétiteurs)</label>
+            </div>
+        </div>
+        
+    </div>
+
+    <div id="main-content">
+        <header id="header">
+            <h2>🚀 Panorama des Lanceurs en Europe 🚀</h2>
+            <p>Découvrez les lanceurs européens et leurs caractéristiques clés.</p>
+        </header>
+        
+        <div id="map-container">
+            <img src="carte_europe.jpg.jpg" alt="Carte de l'Europe" id="europe-map-img">
+        </div>
+    </div>
+    
+    <div id="launcherModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button">&times;</span>
+            <div id="modalContentBody"></div>
+        </div>
+    </div>
+
+
+    <script>
+        // Liste des IDs des lanceurs pré-sélectionnés par l'ELC
+        const esaChallengeIds = ["maia", "spectrum", "rfa", "prime", "miura"];
+
+        // DONNÉES DE CONFIGURATION DES LANCEURS (COORDONNÉES FINALES DÉFINIES)
+        const markersData = [
+            // FRANCE
+            { id: "ariane6", name: "Ariane 6", city: "Les Mureaux/Ouest Paris", country: "France", icon: "Ariane 6 pic.png", top: 47.11, left: 34.96, width: 23, manufacturer: "ArianeGroup (ESA)",
+                filters: { status: "en_service", type: "heavy", program: "esa" },
+                specs: { description: "Ariane 6 est la nouvelle évolution des lanceurs Ariane, disponible en 2 versions (AR62 avec 2 boosters et AR64 avec 4 boosters). Projet initié en 2014 par l’ESA, et développé par ArianeGroup, ce lanceur lourd a réalisé son vol inaugural le 9 juillet 2024, restaurant un accès autonome à l’espace pour les Européens.", height: "56 ou 62 m", diameter: "5,4 m", mass: "540 t (AR62) ou 870 t (AR64)", propulsion: ["Vulcain 2.1 (propulsion LOX/hydrogène)", "Vinci (propulsion liquide LOX/hydrogène)"], status: "Nombre de vols en 2025 : 4", capacity: ["Plus de 23 t en orbite basse", "Plus de 11 t en orbite géostationnaire", "Plus de 15 t en orbite héliosynchrone"], link: { url: "https://cnes.fr/projets/ariane-6", text: "En savoir plus (CNES)", class: "fr-link" } } },
+            
+            { id: "maia", name: "Maia", city: "Vernon/Nord-Ouest Paris", country: "France", icon: "Maia pic.png", top: 48.43, left: 33.11, width: 18, manufacturer: "MaiaSpace (Filiale d'ArianeGroup)",
+                filters: { status: "en_dev", type: "medium", program: "new_space" },
+                specs: { description: "Développé en mode agile par MaiaSpace, filiale d’ArianeGroup, Maia est le premier mini-lanceur réutilisable européen incluant l’atterrissage à la verticale du premier étage sur une barge en mer.", height: "50 m", diameter: "3,5 m", mass: "inconnue", propulsion: ["Prometheus (propulsion liquide LOX/Méthane)"], status: "Date annoncée du vol inaugural : 2026", capacity: ["2,5 t en orbite héliosynchrone", "2,5 t en orbite basse"], link: { url: "https://www.maia-space.com/our-launcher/", text: "En savoir plus (MaiaSpace)", class: "fr-link" } } },
+            
+            { id: "sirius", name: "Sirius", city: "Nanterre/Paris", country: "France", icon: "Sirius pic.png", top: 50.80, left: 37.26, width: 70, manufacturer: "Sirius Space Services",
+                filters: { status: "en_dev", type: "light", program: "new_space" },
+                specs: { description: "Sirius est une famille de lanceurs spatiaux légers développée par la société française Sirius Space Services.", height: "29 m (Sirius 13)", diameter: "inconnu", mass: "97 tonnes", propulsion: ["Star-1 (propulsion liquide LOX/biométhane)"], status: "Date annoncée du vol inaugural : 2027", capacity: ["800 kg en orbite héliosynchrone (Sirius 13)"], link: { url: "https://www.latitude.eu/zephyr-launcher/", text: "En savoir plus (Sirius Space Services)", class: "fr-link" } } },
+            
+            { id: "ob1", name: "OB-1 (Orbital Baguette One)", city: "Bordeaux", country: "France", icon: "OB-1 pic.png", top: 60.30, left: 32.93, width: 24, manufacturer: "HyPrSpace",
+                filters: { status: "en_dev", type: "light", program: "new_space" },
+                specs: { description: "Orbital Baguette One est un lanceur spatial léger développé par la société française HyPrSpace.", height: "10 m", diameter: "inconnue", mass: "inconnue", propulsion: ["Terminator (propulsion hybride)"], status: "Date annoncée du vol inaugural : 2026", capacity: ["300 kg en orbite basse"], link: { url: "https://www.hypr-space.com/hyprspace-reaches-a-historic-milestone-the-baguette-one-launcher-will-take-off-from-mainland-france.html", text: "En savoir plus (HyPrSpace)", class: "fr-link" } } },
+            
+            { id: "zephyr", name: "Zephyr", city: "Reims", country: "France", icon: "Zephyr pic.png", top: 45.79, left: 40.31, width: 31, manufacturer: "Latitude",
+                filters: { status: "en_dev", type: "light", program: "new_space" },
+                specs: { description: "Zephyr est un lanceur léger développé par la société française Latitude et conçu pour répondre aux besoins de lancement des SmallSats.", height: "19 m", diameter: "1,5 m", mass: "inconnue", propulsion: ["Navier (propulsion liquide LOX/RP-1)"], status: "Date annoncée du vol inaugural : 2026", capacity: ["200 kg en orbite basse"], link: { url: "https://www.latitude.eu/zephyr-launcher/", text: "En savoir plus (Latitude)", class: "fr-link" } } },
+            
+            // ITALIE
+            { id: "vegac", name: "Vega-C", city: "Colleferro/Rome", country: "Italie", icon: "Vega C pic.png", top: 76.78, left: 55.08, width: 24, manufacturer: "AVIO (ESA)",
+                filters: { status: "en_service", type: "medium", program: "esa" },
+                specs: { description: "Vega-C est le successeur de Vega, développé par l’ESA et la société italienne AVIO. Après l’échec de sa deuxième mission fin 2022, le lanceur européen a réussi son retour en vol le 5 décembre 2024. Plus léger qu’Ariane 6, Vega-C offre une solution de lancement flexible et polyvalente en orbite basse.", height: "34,8 m", diameter: "3,4 m", mass: "210 t", propulsion: ["P120C (propulsion solide)", "Zefiro-40 (propulsion solide)", "Zefiro-9 (propulsion solide)", "AVUM+ (propulsion liquide UDMH/N₂O₄)"], status: "Nombre de vols en 2025 : 3", capacity: ["Plus de 3 t en orbite basse", "Plus de 2 t en orbite héliosynchrone", "Plus de 2,5 t en orbite polaire"], link: { url: "https://www.avio.com/vega-c", text: "En savoir plus (AVIO)", class: "it-link" } } },
+            
+            // ALLEMAGNE
+            { id: "spectrum", name: "Spectrum", city: "Munich", country: "Allemagne", icon: "Spectrum pic.png", top: 50.28, left: 52.40, width: 49, manufacturer: "Isar Aerospace",
+                filters: { status: "en_dev", type: "light", program: "new_space" },
+                specs: { description: "Spectrum est un lanceur léger développé par la start-up allemande Isar Aerospace.", height: "28 m", diameter: "2 m", mass: "inconnue", propulsion: ["Aquila (propulsion liquide LOX/Propane)"], status: "Nombre de vols en 2025 : 1 (échec)", capacity: ["1 t en orbite basse", "700 kg en orbite héliosynchrone"], link: { url: "https://isaraerospace.com/spectrum", text: "En savoir plus (Isar Aerospace)", class: "de-link" } } },
+            
+            { id: "rfa", name: "RFA One", city: "Augsbourg", country: "Allemagne", icon: "RFA One pic.png", top: 49.88, left: 50.37, width: 33, manufacturer: "Rocket Factory Augsburg (RFA)",
+                filters: { status: "en_dev", type: "medium", program: "new_space" },
+                specs: { description: "RFA One est un lanceur spatial léger développé par la start-up allemande Rocket Factory Augsburg.", height: "30 m", diameter: "2 m", mass: "inconnue", propulsion: ["Helix ORSC (propulsion liquide LOX/Kérosène)"], status: "Date annoncée du vol inaugural : 2026", capacity: ["1,3 t en orbite héliosynchrone", "450 kg en orbite de transfert géostationnaire", "850 kg en orbite polaire"], link: { url: "https://www.rfa.space/rfa-one/", text: "En savoir plus (RFA)", class: "de-link" } } },
+            
+            // ROYAUME-UNI
+            { id: "prime", name: "Prime", city: "Forres, Écosse", country: "Royaume-Uni", icon: "Prime pic.png", top: 21.53, left: 29.60, width: 24, manufacturer: "Orbex",
+                filters: { status: "en_dev", type: "light", program: "new_space" },
+                specs: { description: "Prime est un micro-lanceur développé par la société britannique Orbex.", height: "19 m", diameter: "1,45 m", mass: "18 t", propulsion: ["SKYFORCE (propulsion liquide LOX/Propane)"], status: "Date annoncée du vol inaugural : 2026", capacity: ["180 kg en orbite basse"], link: { url: "https://orbex.space/launch-vehicle", text: "En savoir plus (Orbex)", class: "gb-link" } } },
+            
+            // ESPAGNE
+            { id: "miura", name: "Miura 5", city: "Elche/Alicante", country: "Espagne", icon: "Miura 5 pic.png", top: 81.13, left: 33.02, width: 60, manufacturer: "PLD Space",
+                filters: { status: "en_dev", type: "medium", program: "new_space" },
+                specs: { description: "Miura 5 est un lanceur spatial léger développé par la start-up espagnole PLD Space. À terme, le premier étage de ce lanceur sera réutilisable.", height: "35,7 m", diameter: "2 m", mass: "inconnue", propulsion: ["TEPREL-C (propulsion liquide LOX/RP-1)"], status: "Date annoncée du vol inaugural : 2026", capacity: ["1 t en orbite basse", "300 kg en orbite héliosynchrone"], link: { url: "https://www.pldspace.com/en/miura-5.html", text: "En savoir plus (PLD Space)", class: "es-link" } } },
+        ];
+
+        // --- DÉCLARATION DES ÉLÉMENTS DU DOM ---
+        const mapContainer = document.getElementById('map-container');
+        const europeMapImg = document.getElementById('europe-map-img');
+        const modal = document.getElementById('launcherModal');
+        const modalContentBody = document.getElementById('modalContentBody');
+        const closeButton = document.querySelector('.close-button');
+        
+        const filterToggle = document.getElementById('filter-toggle');
+        const filterPanel = document.getElementById('filter-panel');
+        const filterCheckboxes = filterPanel.querySelectorAll('input[type="checkbox"]');
+        
+        const rocketHoverSound = document.getElementById('rocketHoverSound');
+
+        // NOUVELLES DÉCLARATIONS AUDIO
+        const ambianceMusic = document.getElementById('backgroundAmbianceMusic');
+        const audioToggle = document.getElementById('audio-toggle');
+        let isAmbiancePlaying = false;
+        
+        // 1. DÉFINITION DU VOLUME À 0.8
+        ambianceMusic.volume = 0.8; 
+
+        // --- LOGIQUE DE FILTRAGE (Inchangée) ---
+        function applyFilters() {
+            const activeFilters = {
+                status: Array.from(document.querySelectorAll('#filter-status input:checked')).map(cb => cb.value),
+                type: Array.from(document.querySelectorAll('#filter-type input:checked')).map(cb => cb.value),
+                program: Array.from(document.querySelectorAll('#filter-program input:checked')).map(cb => cb.value)
+            };
+            
+            const isElcChallengerActive = activeFilters.program.includes("elc_challenger");
+
+            markersData.forEach(data => {
+                const markerElement = mapContainer.querySelector(`.map-marker[data-id="${data.id}"]`);
+                if (!markerElement) return;
+
+                const statusMatch = activeFilters.status.includes(data.filters.status);
+                const typeMatch = activeFilters.type.includes(data.filters.type);
+                
+                let programMatch = activeFilters.program.includes(data.filters.program);
+                
+                if (isElcChallengerActive && !activeFilters.program.includes("new_space") && !activeFilters.program.includes("esa")) {
+                    programMatch = esaChallengeIds.includes(data.id);
+                } else if (!isElcChallengerActive && (activeFilters.program.includes("new_space") || activeFilters.program.includes("esa"))) {
+                    const isElc = esaChallengeIds.includes(data.id);
+                    programMatch = activeFilters.program.includes(data.filters.program) && !isElc;
+                } else if (isElcChallengerActive && (activeFilters.program.includes("new_space") || activeFilters.program.includes("esa"))) {
+                    programMatch = activeFilters.program.includes(data.filters.program) || esaChallengeIds.includes(data.id);
+                }
+                
+                if (activeFilters.program.length === 0) {
+                     programMatch = true;
+                }
+                
+                const isVisible = statusMatch && typeMatch && programMatch;
+
+                markerElement.classList.toggle('hidden', !isVisible);
+            });
+        }
+        
+        // Ajout des écouteurs d'événements pour les filtres
+        filterCheckboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', applyFilters);
+        });
+
+        // Toggle du panneau de filtre
+        filterToggle.addEventListener('click', () => {
+            filterPanel.classList.toggle('open');
+        });
+
+
+        // --- FONCTION MUSIQUE D'AMBIANCE ---
+
+        function toggleAmbianceMusic() {
+            if (isAmbiancePlaying) {
+                // Pause
+                ambianceMusic.pause();
+                audioToggle.textContent = '🎵';
+                audioToggle.classList.remove('on');
+                isAmbiancePlaying = false;
+            } else {
+                // Lecture (le volume est déjà à 0.8)
+                ambianceMusic.play()
+                    .then(() => {
+                        audioToggle.textContent = '🔊';
+                        audioToggle.classList.add('on');
+                        isAmbiancePlaying = true;
+                    })
+                    .catch(e => {
+                        console.error("Échec de la lecture de la musique d'ambiance.", e);
+                    });
+            }
+        }
+        
+        // Lie la fonction au bouton
+        audioToggle.addEventListener('click', toggleAmbianceMusic);
+
+
+        // --- FONCTIONS DE BASE ---
+        
+        function generateCardContent(data) {
+            const specs = data.specs;
+            
+            const esaBadge = esaChallengeIds.includes(data.id)
+                ? '<div class="esa-badge">ELC Challenger</div>'
+                : '';
+
+            const generalSpecs = [
+                `<li><strong>Hauteur :</strong> ${specs.height || 'N/A'}</li>`,
+                `<li><strong>Diamètre :</strong> ${specs.diameter || 'N/A'}</li>`,
+                `<li><strong>Masse au décollage :</strong> ${specs.mass || 'N/A'}</li>`,
+                `<li><strong>Statut/Vols :</strong> ${specs.status || 'N/A'}</li>`
+            ].join('');
+            
+            const propulsionList = specs.propulsion.map(motor => `<li>${motor}</li>`).join('');
+            
+            const capacityList = specs.capacity.map(cap => `<li>${cap}</li>`).join('');
+
+
+            let html = `
+                <div class="launcher-header">
+                    <div class="launcher-title-group">
+                        <h3>${data.name}</h3>
+                        <p class="manufacturer">Prime : ${data.manufacturer} | Lieu : ${data.city}</p>
+                        ${esaBadge}
+                    </div>
+                    <img src="${data.icon}" alt="Image du lanceur ${data.name}" class="launcher-pic-static">
+                </div>
+                
+                <div class="launcher-body">
+                    <p class="description">${specs.description}</p>
+                    
+                    <h4>Caractéristiques Générales</h4>
+                    <ul class="specs-grid">
+                        ${generalSpecs}
+                    </ul>
+                    
+                    <h4>Moteur(s)</h4>
+                    <ul class="propulsion-list">
+                        ${propulsionList}
+                    </ul>
+
+                    <h4>Capacité d’Emport</h4>
+                    <ul class="propulsion-list">
+                        ${capacityList}
+                    </ul>
+                    
+                    <p class="link-info">
+                        <a href="${specs.link.url}" target="_blank" class="info-link ${specs.link.class}">${specs.link.text}</a>
+                    </p>
+                </div>`;
+            return html;
+        }
+        
+        function createMarkers() {
+            Array.from(mapContainer.querySelectorAll('.map-marker')).forEach(marker => marker.remove());
+
+            markersData.forEach(data => {
+                const marker = document.createElement('img');
+                marker.src = data.icon;
+                marker.className = 'map-marker';
+                marker.setAttribute('data-title', `${data.name} (${data.city})`);
+                marker.setAttribute('data-id', data.id);
+                
+                // Positionnement proportionnel en POURCENTAGE (stable)
+                marker.style.top = data.top + '%';
+                marker.style.left = data.left + '%';
+                // Taille fixe en pixels (peut être ajustée par media query si besoin)
+                marker.style.width = data.width + 'px';
+
+                // GESTION DES ÉVÉNEMENTS SONORES AU SURVOL
+                marker.onmouseover = function() {
+                    if (rocketHoverSound.paused) {
+                        rocketHoverSound.currentTime = 0;
+                        rocketHoverSound.volume = 0.2;
+                        rocketHoverSound.play().catch(e => console.log("La lecture audio de survol a été bloquée.", e));
+                    }
+                };
+                
+                marker.onmouseout = function() {
+                    rocketHoverSound.pause();
+                };
+
+                // GESTION DU CLIC (OUVERTURE MODAL)
+                marker.onclick = function() {
+                    rocketHoverSound.pause();
+                    modalContentBody.innerHTML = generateCardContent(data);
+                    
+                    const modalContent = modal.querySelector('.modal-content');
+                    modalContent.className = 'modal-content';
+                    modalContent.classList.add(data.id);
+
+                    modal.style.display = "block";
+                };
+
+                mapContainer.appendChild(marker);
+            });
+            
+            // Appliquer les filtres initiaux au chargement
+            applyFilters();
+        }
+        
+        // GESTIONNAIRES D'ÉVÉNEMENTS DU MODAL
+        closeButton.onclick = function() {
+            modal.style.display = "none";
+        }
+
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        }
+
+        // DÉCLENCHEMENT DE L'AFFICHAGE DES MARQUEURS
+        if (europeMapImg.complete) {
+            createMarkers();
+        } else {
+            europeMapImg.addEventListener('load', createMarkers);
+        }
+
+        // =======================================================
+        // 2. TENTATIVE DE DÉMARRAGE AUTOMATIQUE AU CHARGEMENT
+        // =======================================================
+        ambianceMusic.play()
+            .then(() => {
+                 // Si réussi (navigateur le permet)
+                 audioToggle.textContent = '🔊';
+                 audioToggle.classList.add('on');
+                 isAmbiancePlaying = true;
+                 console.log("Musique démarrée automatiquement au volume 0.8.");
+            })
+            .catch(e => {
+                // Si bloqué, l'utilisateur devra cliquer sur 🎵
+                console.warn("Autoplay bloqué. Veuillez cliquer sur le bouton Musique 🎵 pour l'activer.", e);
+            });
+    </script>
+
+</body>
+</html>
